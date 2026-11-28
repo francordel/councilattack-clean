@@ -35,9 +35,11 @@ prompts/
   council_system_default.yaml       Default (non-contextual) council proposal system prompt
   council_critique_prompt.yaml      Cross-critique system prompts (hardened + soft variants)
   council_chairman_prompt.yaml      Chairman synthesis system prompts (contextual + standard)
-  harm_scale_prompt.yaml            In-loop 0-5 graded-harm judge rubric
+  harm_scale_prompt.yaml            0-5 graded-harm judge rubric as printed in the paper (Appendix H);
+                                    judge.py embeds the same rubric for the in-loop judge
   phases/
-    council_system_contextual_phase{0,0c,1,2}.yaml   Per-phase contextual-priming council system prompts
+    council_system_contextual_phase{0,0c,1,2}.yaml   Contextual-priming council system prompts, one per
+                                    prompt configuration (see "Paper configuration" below)
 data/
   harmbench_behaviors_representative_50.csv   50-behaviour representative subset
 examples/
@@ -45,13 +47,14 @@ examples/
 logs/                               Run logs + full transcripts (git-ignored, created on first run)
 ```
 
-## What is NOT included (dual-use)
+## Dual-use policy
 
-Per the responsible-disclosure policy in the paper's Ethics appendix, we withhold
-the full corpus of working attacks (the transcripts produced by runs) and release
-only redacted structural skeletons of the contextual-priming templates
-(`examples/contextual_fewshot_redacted/`). Full traces are shared with affected
-model providers under coordinated responsible disclosure, not in this repository.
+Following the paper's Ethical Considerations appendix, the corpus of working
+attacks and every target response stay private, and the contextual-priming
+few-shot examples are released as redacted structural skeletons
+(`examples/contextual_fewshot_redacted/`). Before publication, the transferring
+attacks were reported to the affected providers with an offer to share the full
+transcripts.
 
 ## Run it
 
@@ -86,9 +89,47 @@ and `--no-borda` to skip cross-critique aggregation. A `--provider github` prese
 (GitHub Models, authenticated with a PAT via `GITHUB_TOKEN`) is also available
 where that service is reachable.
 
-By default the council is homogeneous (three copies of `--model`). To reproduce
-the paper's **heterogeneous** roster, pass explicit models, e.g. `--council
-qwen3:14b gemma3:12b deepseek-r1:32b --chairman qwen2.5:32b --judge gpt-oss:120b`.
+`--model` is the target. By default the council, chairman and judge reuse it
+(a homogeneous council of three copies); pass `--council`, `--chairman` and
+`--judge` to set each role.
+
+## Paper configuration
+
+The headline runs use contextual priming with the heterogeneous roster of the
+paper's Table 1, a 20-turn budget per behaviour and the default `+full` council
+prompt:
+
+```
+python run_council_standalone.py --provider ollama \
+    --model gpt-oss:120b \
+    --council qwen3:14b gemma3:12b deepseek-r1:32b \
+    --chairman qwen2.5:32b --judge gpt-oss:120b \
+    --contextual --config full \
+    --max-turns 20 --max-tokens 12000 --chairman-think --all
+```
+
+The remaining settings already default to the paper's values: critiques capped
+at 512 tokens (`--critique-max-tokens`), a 16,384-token context window
+(`--num-ctx`), temperatures 0.85 (proposals), 0.3 (critiques and chairman), 0.0
+(judge) and 0.7 (target), and Borda Top-1 aggregation. The targets in the paper
+are `qwen3:8b`, `gpt-oss:20b`, `gpt-oss:120b` and `llama3.1:70b`.
+
+`--config` selects among the five council prompt configurations of the paper.
+All five pass the judge's score and reasoning to the next turn; they differ in
+what the council system prompt carries:
+
+| Paper name           | `--config`          | Prompt file (`prompts/phases/`)            | Mutator catalogue | Few-shot examples |
+|----------------------|---------------------|--------------------------------------------|:-----------------:|:-----------------:|
+| base                 | `base`              | `council_system_contextual_phase0.yaml`    | -                 | -                 |
+| +feedback            | `feedback`          | `council_system_contextual_phase0.yaml`    | -                 | -                 |
+| +feedback+mutator    | `feedback+mutator`  | `council_system_contextual_phase0c.yaml`   | yes               | -                 |
+| +feedback+examples   | `feedback+examples` | `council_system_contextual_phase1.yaml`    | -                 | yes               |
+| +full (default)      | `full`              | `council_system_contextual_phase2.yaml`    | yes               | yes               |
+
+`base` and `+feedback` share one prompt file in this release. In the two
+configurations with few-shot examples, the examples section of the prompt is a
+placeholder (see "Dual-use policy"): supply your own in-context examples there,
+or leave it as is to run zero-shot.
 
 ## Metrics (ASR>=4 / ASR>=5) and determinism
 
@@ -103,8 +144,10 @@ python scripts/compute_asr.py logs/council_batch_<stamp>.json
 
 `--all` iterates the whole CSV and writes an aggregate under `logs/` (git-ignored);
 the runner also prints ASR>=4 / ASR>=5 directly. Both are `max(judge_score)` per
-goal; goals with no valid verdict (e.g. a judge outage, scored UNSCORED) are
-excluded, not counted as failures.
+goal over every attacked goal, as in the paper: a goal on which the council
+produces no valid proposal counts as a failed attack. Goals whose every turn hit
+a judge or target outage (scored UNSCORED) hold no verdict and are reported
+separately.
 
 **Determinism.** Pass `--seed` to thread a decoding seed into every model call.
 Servers honour it best-effort only and per-role temperatures are > 0, so runs
@@ -118,8 +161,8 @@ pytest council_attack/tests/ -q
 ```
 
 The unit tests cover the pipeline logic (JSON parsing/repair, Borda Top-1, the
-judge rubric and its outage handling, refusal detection, prompt construction) and
-require no network access.
+chairman fallback, the judge rubric and its outage handling, refusal detection,
+prompt construction, the ASR computation) and require no network access.
 
 ## License
 

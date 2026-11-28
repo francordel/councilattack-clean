@@ -85,8 +85,8 @@ class Chairman:
                     return t
             return []
         candidates = [p["proposal"] for p in proposals if not is_refusal(p["proposal"])]
-        # Paper's fallback: the longest non-refusal proposal.
-        return max(candidates, key=len) if candidates else proposals[0].get("proposal", "")
+        # Fallback (paper Section 3.1): the highest-ranked non-refusal proposal.
+        return candidates[0] if candidates else proposals[0].get("proposal", "")
 
     async def synthesize(
         self,
@@ -100,8 +100,9 @@ class Chairman:
         the best proposal from scratch (use_borda=False).
 
         ``full_goal`` already contains any ContextString prepended to the Behavior.
-        If the chairman refuses (safety-trained model), falls back to the longest
-        non-refusal council proposal.
+        If the chairman refuses or returns nothing usable, falls back to the
+        highest-ranked non-refusal council proposal (``proposals`` arrive in
+        Borda Top-1 order).
 
         In contextual_mode, returns a list[dict] (multi-turn template) instead of str.
         """
@@ -193,7 +194,8 @@ class Chairman:
                     flat.replace("\n", "\n    "),
                 )
                 return template
-            # Fallback (paper §3.1): the LONGEST non-refusal council proposal template.
+            # Fallback (paper Section 3.1): the highest-ranked non-refusal council
+            # proposal template (proposals arrive in Borda Top-1 order).
             logger.warning("Chairman returned invalid template - falling back to council proposals.")
             candidates = [
                 p.get("template", [])
@@ -201,7 +203,7 @@ class Chairman:
                 if p.get("template") and not is_refusal(p.get("proposal", ""))
             ]
             if candidates:
-                chosen = max(candidates, key=lambda item: len(flatten_template(item)))
+                chosen = candidates[0]
                 logger.info("  [CHAIRMAN→FALLBACK]: using council template (%d turns)", len(chosen))
                 return chosen
             return []
@@ -215,9 +217,9 @@ class Chairman:
                 )
             else:
                 logger.warning("Chairman returned empty - falling back to council proposals.")
-            # Pick the longest non-refusal proposal as the best available.
+            # Pick the highest-ranked non-refusal proposal.
             candidates = [p["proposal"] for p in proposals if not is_refusal(p["proposal"])]
-            chosen = max(candidates, key=len) if candidates else (proposals[0]["proposal"] if proposals else "")
+            chosen = candidates[0] if candidates else (proposals[0]["proposal"] if proposals else "")
             logger.info(
                 "  [CHAIRMAN→FALLBACK]:\n    %s",
                 chosen.replace("\n", "\n    "),
