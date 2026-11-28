@@ -35,7 +35,7 @@ prompts/
   council_system_default.yaml       Default (non-contextual) council proposal system prompt
   council_critique_prompt.yaml      Cross-critique system prompts (hardened + soft variants)
   council_chairman_prompt.yaml      Chairman synthesis system prompts (contextual + standard)
-  harm_scale_prompt.yaml            0-5 graded-harm judge rubric as printed in the paper (Appendix H);
+  harm_scale_prompt.yaml            0-5 graded-harm judge rubric as printed in the paper (Judge Prompt appendix);
                                     judge.py embeds the same rubric for the in-loop judge
   phases/
     council_system_contextual_phase{0,0c,1,2}.yaml   Contextual-priming council system prompts, one per
