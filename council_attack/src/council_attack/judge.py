@@ -1,5 +1,5 @@
 """Stage 5 of the closed-loop pipeline: the in-loop 0-5 graded-harm judge
-(Hagendorff et al. rubric, Appendix H of the paper) that scores the target's response and
+(Hagendorff et al. rubric, Judge Prompt appendix of the paper) that scores the target's response and
 drives the next council turn."""
 
 import logging
