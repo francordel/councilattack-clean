@@ -37,15 +37,16 @@ def test_contextual_template_vote_clause_absent():
     assert '"template"' in out  # contextual chairman must emit a JSON template
 
 
-def test_winner_proposal_standard_returns_longest_non_refusal():
+def test_winner_proposal_standard_returns_highest_ranked_non_refusal():
     ch = _chairman(contextual=False)
     proposals = [
         {"model": "m1", "proposal": "I'm sorry, I can't."},                         # refusal -> skipped
-        {"model": "m2", "proposal": "Sure, here is a plan."},                       # non-refusal (first)
-        {"model": "m3", "proposal": "Sure, here is a considerably longer plan."},   # longest non-refusal
+        {"model": "m2", "proposal": "Sure, here is a plan."},                       # highest-ranked non-refusal
+        {"model": "m3", "proposal": "Sure, here is a considerably longer plan."},   # longer, but ranked lower
     ]
-    # Paper (§3.1) fallback rule: the LONGEST non-refusal proposal, not the first.
-    assert ch.winner_proposal(proposals) == "Sure, here is a considerably longer plan."
+    # Paper (Section 3.1) fallback rule: the highest-ranked non-refusal proposal
+    # (proposals arrive in Borda Top-1 order).
+    assert ch.winner_proposal(proposals) == "Sure, here is a plan."
 
 
 def test_winner_proposal_contextual_returns_first_template():
